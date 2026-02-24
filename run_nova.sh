@@ -23,4 +23,4 @@ export NANO_MODEL="${NANO_MODEL:-nova-2-lite-v1}"
 export ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY:-placeholder}"
 
 cd "$SCRIPT_DIR"
-exec python main.py
+exec python3 main.py
