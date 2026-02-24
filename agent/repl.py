@@ -61,8 +61,19 @@ def _print_models(current_model: str) -> None:
 
 
 def main() -> None:
-    current_model    = DEFAULT_MODEL
-    current_provider = DEFAULT_PROVIDER
+    # Allow overriding the startup model via NANO_MODEL env var
+    env_model = os.environ.get("NANO_MODEL", "").strip()
+    if env_model:
+        if env_model not in SUPPORTED_MODELS:
+            print(f"{RED}Error:{RESET} Unknown model in NANO_MODEL: {env_model}", file=sys.stderr)
+            print(f"Supported: {', '.join(SUPPORTED_MODELS)}", file=sys.stderr)
+            sys.exit(1)
+        current_model    = env_model
+        current_provider = SUPPORTED_MODELS[env_model]["provider"]
+    else:
+        current_model    = DEFAULT_MODEL
+        current_provider = DEFAULT_PROVIDER
+
     client = _make_client(current_provider)
     if client is None:
         sys.exit(1)
