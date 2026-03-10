@@ -38,6 +38,17 @@ TOOLS = [
             "required": ["command"],
         },
     },
+    {
+        "name": "task_complete",
+        "description": "Signal that the task is fully complete. Call this when all steps are done.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "summary": {"type": "string", "description": "Brief summary of what was accomplished."},
+            },
+            "required": ["summary"],
+        },
+    },
 ]
 
 
@@ -81,6 +92,10 @@ def run_command(command: str) -> str:
         return f"Error running command: {exc}"
 
 
+def task_complete(summary: str) -> str:
+    return summary
+
+
 def execute_tool(name: str, tool_input: dict) -> str:
     if name == "read_file":
         return read_file(tool_input["path"])
@@ -88,4 +103,6 @@ def execute_tool(name: str, tool_input: dict) -> str:
         return write_file(tool_input["path"], tool_input["content"])
     if name == "run_command":
         return run_command(tool_input["command"])
+    if name == "task_complete":
+        return task_complete(tool_input["summary"])
     return f"Unknown tool: {name}"

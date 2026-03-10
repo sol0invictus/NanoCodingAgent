@@ -16,10 +16,12 @@ DIM    = "\033[2m"
 RESET  = "\033[0m"
 
 SYSTEM_PROMPT = (
-    "You are a concise coding assistant with access to the user's filesystem and shell. "
+    "You are an autonomous coding agent with access to the user's filesystem and shell. "
     "The working directory is the directory where this script was launched. "
-    "Use the provided tools to read files, write files, and run commands as needed. "
-    "Be brief and direct in your responses."
+    "When given a task: plan your steps, then execute them one by one using tools—"
+    "reading files, writing code, running commands, and iterating based on results. "
+    "Work autonomously until the task is fully complete, then call task_complete. "
+    "Be concise."
 )
 
 DEFAULT_MODEL    = "claude-sonnet-4-6"
@@ -74,12 +76,13 @@ def _run_anthropic_loop(client: anthropic.Anthropic, messages: list, model: str)
 
         final_text = "".join(final_text_parts)
 
-        if final_message.stop_reason == "end_turn" or not tool_uses:
+        if not tool_uses:
             print("\n")
             return final_text
 
         print()
         tool_results = []
+        task_done = False
         for tool_use in tool_uses:
             print(f"  {YELLOW}[tool]{RESET} {BOLD}{tool_use.name}{RESET}({_fmt_input(tool_use.input)})")
             result = execute_tool(tool_use.name, tool_use.input)
@@ -90,9 +93,15 @@ def _run_anthropic_loop(client: anthropic.Anthropic, messages: list, model: str)
                 "tool_use_id": tool_use.id,
                 "content": result,
             })
+            if tool_use.name == "task_complete":
+                task_done = True
 
         messages.append({"role": "assistant", "content": final_message.content})
         messages.append({"role": "user", "content": tool_results})
+
+        if task_done:
+            print()
+            return final_text
 
         print(f"\n{BOLD}{CYAN}agent>{RESET} ", end="", flush=True)
 
@@ -142,7 +151,7 @@ def _run_nova_loop(client, messages: list, model: str) -> str:
 
         final_text = "".join(final_text_parts)
 
-        if not tool_calls_acc or finish_reason == "stop":
+        if not tool_calls_acc:
             print("\n")
             return final_text
 
@@ -150,6 +159,7 @@ def _run_nova_loop(client, messages: list, model: str) -> str:
         print()
         assistant_tool_calls = []
         tool_messages = []
+        task_done = False
 
         for idx in sorted(tool_calls_acc):
             tc = tool_calls_acc[idx]
@@ -169,6 +179,8 @@ def _run_nova_loop(client, messages: list, model: str) -> str:
                 "tool_call_id": tc["id"],
                 "content": result,
             })
+            if tc["name"] == "task_complete":
+                task_done = True
 
         messages.append({
             "role": "assistant",
@@ -177,6 +189,10 @@ def _run_nova_loop(client, messages: list, model: str) -> str:
         })
         for tm in tool_messages:
             messages.append(tm)
+
+        if task_done:
+            print()
+            return final_text
 
         print(f"\n{BOLD}{CYAN}agent>{RESET} ", end="", flush=True)
 
